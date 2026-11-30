@@ -39,7 +39,7 @@ import { createCloakWpRouteHandler } from "@cloakwp/nextjs/app";
 export const { GET, POST, PUT, PATCH, DELETE } = createCloakWpRouteHandler();
 ```
 
-- Preview: Draft Mode plus a signed, pathname-scoped HttpOnly cookie.
+- Preview: Draft Mode plus a pathname-scoped HttpOnly cookie signed by `cloakwp/preview`. Existing App Router preview cookies remain valid through their original expiry.
   Use `getCloakWpPreview()` in server-side page loaders and metadata.
 - Revalidation: `revalidatePath`, then `after()` cache warming.
 - Session: same cookie + handshake protocol as Pages Router.

@@ -1,7 +1,7 @@
 import { handleCloakWpRequest } from "cloakwp/rest";
 import { warmPaths } from "../warmCache.js";
 import { resolveCloakWpSession, readProcessEnv } from "../resolveSession.js";
-import { previewCookieName, sealPreviewSession } from "./previewSession.js";
+import { previewCookieName, sealPreviewSession } from "cloakwp/preview";
 /**
  * App Router handlers for `/api/cloakwp/[[...route]]`.
  *
@@ -62,7 +62,7 @@ function createCloakWpHandler(options) {
                     path: pathname,
                     maxAge,
                 };
-                cookieStore.set(previewCookieName, sealPreviewSession({ data, pathname }, secret, maxAge), options);
+                cookieStore.set(previewCookieName, await sealPreviewSession({ data, pathname }, secret, maxAge), options);
                 // Keep the old cookie for integrations that consume it themselves.
                 cookieStore.set("__cloakwp_preview_data", JSON.stringify(data), options);
             },
