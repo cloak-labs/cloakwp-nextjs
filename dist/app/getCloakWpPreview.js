@@ -1,5 +1,5 @@
 import { readProcessEnv } from "../resolveSession.js";
-import { openPreviewSession, previewCookieName, } from "./previewSession.js";
+import { openPreviewSession, previewCookieName, } from "cloakwp/preview";
 /** Reads the verified preview session from an App Router server render. */
 export async function getCloakWpPreview() {
     const { cookies, draftMode } = await import("next/headers");

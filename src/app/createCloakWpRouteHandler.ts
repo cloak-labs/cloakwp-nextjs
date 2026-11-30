@@ -2,7 +2,7 @@ import { handleCloakWpRequest, type CloakWpSessionOptions } from "cloakwp/rest";
 import { warmPaths } from "../warmCache.js";
 import { resolveCloakWpSession, readProcessEnv } from "../resolveSession.js";
 
-import { previewCookieName, sealPreviewSession } from "./previewSession.js";
+import { previewCookieName, sealPreviewSession } from "cloakwp/preview";
 
 export type CreateCloakWpRouteHandlerOptions = {
   session?: CloakWpSessionOptions | (() => CloakWpSessionOptions);
@@ -80,7 +80,7 @@ function createCloakWpHandler(options: CreateCloakWpRouteHandlerOptions) {
         };
         cookieStore.set(
           previewCookieName,
-          sealPreviewSession({ data, pathname }, secret, maxAge),
+          await sealPreviewSession({ data, pathname }, secret, maxAge),
           options,
         );
         // Keep the old cookie for integrations that consume it themselves.
