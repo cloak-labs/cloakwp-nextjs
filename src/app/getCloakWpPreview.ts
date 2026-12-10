@@ -3,7 +3,7 @@ import {
   openPreviewSession,
   previewCookieName,
   type CloakWpPreview,
-} from "./previewSession.js";
+} from "cloakwp/preview";
 
 /** Reads the verified preview session from an App Router server render. */
 export async function getCloakWpPreview(): Promise<CloakWpPreview | undefined> {
