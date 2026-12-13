@@ -1,13 +1,14 @@
 import { handleCloakWpRequest } from "cloakwp/rest";
+import { legacyPreviewDataCookieName, previewCookieName, sealPreviewSession, } from "cloakwp/preview";
 import { warmPaths } from "../warmCache.js";
 import { resolveCloakWpSession, readProcessEnv } from "../resolveSession.js";
-import { previewCookieName, sealPreviewSession } from "cloakwp/preview";
 /**
  * App Router handlers for `/api/cloakwp/[[...route]]`.
  *
- * Preview uses Draft Mode plus a signed, pathname-scoped session cookie. Revalidation calls `revalidatePath` and warms those paths after
- * the response. Session cookies and wp-admin handshakes are handled by
- * `auth/*` on the same catch-all.
+ * Preview uses Draft Mode plus a DVA HMAC-signed, pathname-scoped HttpOnly session cookie
+ * (supporting POST-to-HttpOnly-cookie exchange and opt-in legacy GET redirects during WP plugin migration).
+ * Revalidation accepts DVA key rings, DVA signed headers, and legacy `X-CloakWP-*` signatures.
+ * Session cookies and wp-admin handshakes are handled by `auth/*` on the same catch-all.
  *
  * ```ts
  * import { createCloakWpRouteHandler } from "@cloakwp/nextjs/app";
@@ -30,6 +31,12 @@ function resolveSession(options) {
     }
     return options.session ?? resolveCloakWpSession();
 }
+function resolveSecretValue(configured, envFallback) {
+    if (typeof configured === "function") {
+        return configured();
+    }
+    return configured ?? envFallback();
+}
 function createCloakWpHandler(options) {
     return async function handler(req) {
         const { revalidatePath } = await import("next/cache");
@@ -39,10 +46,20 @@ function createCloakWpHandler(options) {
         const pathAfterPrefix = url.pathname.replace(/^\/api\/cloakwp\/?/, "");
         const route = pathAfterPrefix.split("/").filter(Boolean);
         const secure = url.protocol === "https:";
-        const secret = readProcessEnv("CLOAKWP_AUTH_SECRET");
+        const baseSecret = resolveSecretValue(options.secret, () => readProcessEnv("CLOAKWP_SECRET") ||
+            readProcessEnv("CLOAKWP_AUTH_SECRET"));
+        const previewSecret = resolveSecretValue(options.previewSecret, () => readProcessEnv("CLOAKWP_PREVIEW_SECRET") || "") || baseSecret;
+        const revalidationSecret = resolveSecretValue(options.revalidateSecret, () => readProcessEnv("CLOAKWP_REVALIDATE_SECRET") || "") || baseSecret;
+        const allowQueryToken = options.allowQueryToken ??
+            readProcessEnv("CLOAKWP_ALLOW_QUERY_PREVIEW_TOKEN") !== "0";
+        const emitLegacyCookie = options.legacyPreviewDataCookie ??
+            readProcessEnv("CLOAKWP_LEGACY_PREVIEW_COOKIE") === "1";
         return handleCloakWpRequest(req, {
             route,
-            secret,
+            secret: baseSecret,
+            previewSecret,
+            revalidationSecret,
+            allowQueryToken,
             revalidatePath(path) {
                 revalidatePath(path);
             },
@@ -55,22 +72,23 @@ function createCloakWpHandler(options) {
                 const draft = await draftMode();
                 draft.enable();
                 const cookieStore = await cookies();
-                const options = {
+                const cookieOptions = {
                     httpOnly: true,
                     sameSite: secure ? "none" : "lax",
                     secure,
                     path: pathname,
                     maxAge,
                 };
-                cookieStore.set(previewCookieName, await sealPreviewSession({ data, pathname }, secret, maxAge), options);
-                // Keep the old cookie for integrations that consume it themselves.
-                cookieStore.set("__cloakwp_preview_data", JSON.stringify(data), options);
+                cookieStore.set(previewCookieName, await sealPreviewSession({ data, pathname }, previewSecret, maxAge), cookieOptions);
+                if (emitLegacyCookie) {
+                    cookieStore.set(legacyPreviewDataCookieName, JSON.stringify(data), cookieOptions);
+                }
             },
             async exitPreviewMode(pathname) {
                 const draft = await draftMode();
                 draft.disable();
                 const cookieStore = await cookies();
-                for (const name of [previewCookieName, "__cloakwp_preview_data"]) {
+                for (const name of [previewCookieName, legacyPreviewDataCookieName]) {
                     cookieStore.set(name, "", {
                         httpOnly: true,
                         sameSite: secure ? "none" : "lax",

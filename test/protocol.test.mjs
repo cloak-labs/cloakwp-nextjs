@@ -99,3 +99,58 @@ test("readProcessEnv looks up env at runtime", async () => {
   delete process.env[key];
   assert.equal(readProcessEnv(key), "");
 });
+
+test("Pages Router supports rotated key rings via CLOAKWP_SECRET", async () => {
+  const body = JSON.stringify({ paths: ["/rotated-pages"] });
+  const timestamp = "1893455000";
+  const signature = createHmac("sha256", secret)
+    .update(`${timestamp}.${body}`)
+    .digest("hex");
+  const request = Object.assign(Readable.from([body]), {
+    method: "POST",
+    url: "/api/cloakwp/revalidate",
+    query: { route: ["revalidate"] },
+    headers: {
+      host: "site.test",
+      "content-type": "application/json",
+      "x-cloakwp-timestamp": timestamp,
+      "x-cloakwp-signature": `sha256=${signature}`,
+    },
+  });
+  const revalidated = [];
+  const result = {};
+  const response = {
+    setHeader() {},
+    status(status) {
+      result.status = status;
+      return this;
+    },
+    json(bodyValue) {
+      result.body = bodyValue;
+    },
+    send(bodyValue) {
+      result.body = bodyValue;
+    },
+    async revalidate(path) {
+      revalidated.push(path);
+    },
+    setPreviewData() {},
+    clearPreviewData() {},
+  };
+
+  const prevSecret = process.env.CLOAKWP_SECRET;
+  process.env.CLOAKWP_SECRET = `new-primary-key,${secret}`;
+  process.env.CLOAKWP_SKIP_CACHE_WARM = "1";
+  const originalNow = Date.now;
+  Date.now = () => 1_893_455_000_000;
+  try {
+    await apiRouter(request, response);
+  } finally {
+    Date.now = originalNow;
+    if (prevSecret === undefined) delete process.env.CLOAKWP_SECRET;
+    else process.env.CLOAKWP_SECRET = prevSecret;
+  }
+
+  assert.equal(result.status, 200);
+  assert.deepEqual(revalidated, ["/rotated-pages"]);
+});

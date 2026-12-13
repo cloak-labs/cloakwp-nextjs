@@ -82,7 +82,8 @@ export async function apiRouter(req, res) {
     const request = toWebRequest(req, await readRawBody(req));
     const response = await handleCloakWpRequest(request, {
         route,
-        secret: readProcessEnv("CLOAKWP_AUTH_SECRET"),
+        secret: readProcessEnv("CLOAKWP_SECRET") ||
+            readProcessEnv("CLOAKWP_AUTH_SECRET"),
         revalidatePath: (path) => res.revalidate(path),
         scheduleCacheWarming: (paths) => {
             void warmPaths(origin, paths);
