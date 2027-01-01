@@ -1,4 +1,4 @@
-import { LoginForm } from "@cloakwp/react";
+import { LoginForm } from "@cloakwp/react/components/LoginForm";
 
 export type CloakWpLoginPageProps = {
   redirect?: string;

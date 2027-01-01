@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { LogoutForm } from "@cloakwp/react";
+import { LogoutForm } from "@cloakwp/react/components/LogoutForm";
 
 export type CloakWpLogoutPageProps = {
   redirect?: string;
