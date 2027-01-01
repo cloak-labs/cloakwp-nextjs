@@ -1,5 +1,5 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
-import { LoginForm } from "@cloakwp/react";
+import { LoginForm } from "@cloakwp/react/components/LoginForm";
 /**
  * Theme tokens (`--bg-color-root`, etc.) come from each frontend's CSS.
  * Controls are styled here because this page sits outside `#root`, where
